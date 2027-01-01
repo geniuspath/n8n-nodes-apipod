@@ -1,0 +1,296 @@
+{
+  "name": "APIPod — Video Generation with Zero-Polling Webhook Callback",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 280]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "input-model",
+              "name": "model",
+              "value": "seedance-2.6-t2v",
+              "type": "string"
+            },
+            {
+              "id": "input-prompt",
+              "name": "prompt",
+              "value": "A smooth cinematic dolly shot gliding across a sunlit glass atrium at golden hour, realistic reflections, crisp 35mm depth of field",
+              "type": "string"
+            },
+            {
+              "id": "input-duration",
+              "name": "duration",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "input-resolution",
+              "name": "resolution",
+              "value": "1080p",
+              "type": "string"
+            },
+            {
+              "id": "input-aspect-ratio",
+              "name": "aspect_ratio",
+              "value": "16:9",
+              "type": "string"
+            },
+            {
+              "id": "input-callback-url",
+              "name": "callback_url",
+              "value": "https://your-n8n.example.com/webhook/apipod-video-callback",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Set Video Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, 280]
+    },
+    {
+      "parameters": {
+        "operation": "estimateCost",
+        "model": "={{ $json.model }}",
+        "dimensions": "={{ JSON.stringify({ duration: String($json.duration), resolution: $json.resolution, generate_audio: 'true' }) }}",
+        "estimateOptions": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "Estimate Video Cost",
+      "type": "n8n-nodes-apipod.apiPod",
+      "typeVersion": 1,
+      "position": [720, 280],
+      "credentials": {
+        "apiPodApi": {
+          "id": "apipod-api-credential",
+          "name": "APIPod API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "generateVideo",
+        "model": "={{ $('Set Video Request').item.json.model }}",
+        "prompt": "={{ $('Set Video Request').item.json.prompt }}",
+        "callbackUrl": "={{ $('Set Video Request').item.json.callback_url }}",
+        "videoOptions": {
+          "aspectRatio": "={{ $('Set Video Request').item.json.aspect_ratio }}",
+          "duration": "={{ $('Set Video Request').item.json.duration }}",
+          "generateAudio": true,
+          "resolution": "={{ $('Set Video Request').item.json.resolution }}"
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "Generate Video (Webhook)",
+      "type": "n8n-nodes-apipod.apiPod",
+      "typeVersion": 1,
+      "position": [980, 280],
+      "credentials": {
+        "apiPodApi": {
+          "id": "apipod-api-credential",
+          "name": "APIPod API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "apipod-video-callback",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000005",
+      "name": "APIPod Callback Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 560],
+      "webhookId": "apipod-video-callback"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-completed",
+              "leftValue": "={{ $json.body.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000006",
+      "name": "Callback Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [500, 560]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "out-task-id",
+              "name": "task_id",
+              "value": "={{ $json.body.task_id }}",
+              "type": "string"
+            },
+            {
+              "id": "out-status",
+              "name": "status",
+              "value": "={{ $json.body.status }}",
+              "type": "string"
+            },
+            {
+              "id": "out-video-url",
+              "name": "video_url",
+              "value": "={{ $json.body.result?.[0] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-cost-usd",
+              "name": "cost_usd",
+              "value": "={{ $json.body.usage?.cost ?? null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000007",
+      "name": "Extract Completed Video",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [760, 480]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-task-id",
+              "name": "task_id",
+              "value": "={{ $json.body.task_id }}",
+              "type": "string"
+            },
+            {
+              "id": "err-status",
+              "name": "status",
+              "value": "={{ $json.body.status }}",
+              "type": "string"
+            },
+            {
+              "id": "err-message",
+              "name": "error",
+              "value": "={{ $json.body.error || 'Video generation failed' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000008",
+      "name": "Record Failed Callback",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [760, 640]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Video Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Video Request": {
+      "main": [
+        [
+          {
+            "node": "Estimate Video Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estimate Video Cost": {
+      "main": [
+        [
+          {
+            "node": "Generate Video (Webhook)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "APIPod Callback Webhook": {
+      "main": [
+        [
+          {
+            "node": "Callback Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Extract Completed Video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Failed Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "apipod-template-01"
+  },
+  "versionId": "01000000-0000-4000-8000-000000000001",
+  "tags": []
+}

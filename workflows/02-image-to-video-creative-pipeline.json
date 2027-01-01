@@ -1,0 +1,550 @@
+{
+  "name": "APIPod — Image-to-Video Creative Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b2c3d4e5-0002-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [160, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "brief-image-model",
+              "name": "image_model",
+              "value": "nano-banana-3",
+              "type": "string"
+            },
+            {
+              "id": "brief-image-prompt",
+              "name": "image_prompt",
+              "value": "Editorial product hero shot of a sleek ceramic espresso machine on dark travertine stone, warm morning rim light, 16:9 composition",
+              "type": "string"
+            },
+            {
+              "id": "brief-video-model",
+              "name": "video_model",
+              "value": "seedance-2.6-i2v",
+              "type": "string"
+            },
+            {
+              "id": "brief-video-prompt",
+              "name": "video_prompt",
+              "value": "Slow orbital push-in as delicate steam rises from freshly poured espresso, subtle light shimmer across brushed metal",
+              "type": "string"
+            },
+            {
+              "id": "brief-duration",
+              "name": "duration",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "brief-resolution",
+              "name": "resolution",
+              "value": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000002",
+      "name": "Set Creative Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [380, 320]
+    },
+    {
+      "parameters": {
+        "operation": "generateImage",
+        "model": "={{ $json.image_model }}",
+        "prompt": "={{ $json.image_prompt }}",
+        "imageOptions": {
+          "aspectRatio": "16:9",
+          "outputFormat": "png",
+          "resolution": "2K"
+        }
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000003",
+      "name": "Generate Keyframe Image",
+      "type": "n8n-nodes-apipod.apiPod",
+      "typeVersion": 1,
+      "position": [600, 320],
+      "credentials": {
+        "apiPodApi": {
+          "id": "apipod-api-credential",
+          "name": "APIPod API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000004",
+      "name": "Wait for Image",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [820, 320]
+    },
+    {
+      "parameters": {
+        "operation": "getTaskStatus",
+        "taskType": "image",
+        "taskId": "={{ $('Generate Keyframe Image').item.json.data.task_id }}"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000005",
+      "name": "Get Image Status",
+      "type": "n8n-nodes-apipod.apiPod",
+      "typeVersion": 1,
+      "position": [1040, 320],
+      "credentials": {
+        "apiPodApi": {
+          "id": "apipod-api-credential",
+          "name": "APIPod API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "img-done",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000006",
+      "name": "Image Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1260, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "img-failed",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "img-cancelled",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "cancelled",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000007",
+      "name": "Image Failed or Cancelled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1260, 520]
+    },
+    {
+      "parameters": {
+        "operation": "generateVideo",
+        "model": "={{ $('Set Creative Brief').item.json.video_model }}",
+        "prompt": "={{ $('Set Creative Brief').item.json.video_prompt }}",
+        "callbackUrl": "",
+        "videoOptions": {
+          "duration": "={{ $('Set Creative Brief').item.json.duration }}",
+          "generateAudio": true,
+          "imageUrl": "={{ $json.data.result[0] }}",
+          "resolution": "={{ $('Set Creative Brief').item.json.resolution }}"
+        }
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000008",
+      "name": "Generate Image-to-Video",
+      "type": "n8n-nodes-apipod.apiPod",
+      "typeVersion": 1,
+      "position": [1500, 300],
+      "credentials": {
+        "apiPodApi": {
+          "id": "apipod-api-credential",
+          "name": "APIPod API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000009",
+      "name": "Wait for Video",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1720, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getTaskStatus",
+        "taskType": "video",
+        "taskId": "={{ $('Generate Image-to-Video').item.json.data.task_id }}"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000010",
+      "name": "Get Video Status",
+      "type": "n8n-nodes-apipod.apiPod",
+      "typeVersion": 1,
+      "position": [1940, 300],
+      "credentials": {
+        "apiPodApi": {
+          "id": "apipod-api-credential",
+          "name": "APIPod API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vid-done",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000011",
+      "name": "Video Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2160, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vid-failed",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "vid-cancelled",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "cancelled",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000012",
+      "name": "Video Failed or Cancelled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2160, 500]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "res-image-url",
+              "name": "keyframe_image_url",
+              "value": "={{ $('Get Image Status').item.json.data.result[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "res-video-url",
+              "name": "video_url",
+              "value": "={{ $json.data.result[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "res-video-task-id",
+              "name": "video_task_id",
+              "value": "={{ $json.data.task_id }}",
+              "type": "string"
+            },
+            {
+              "id": "res-video-cost",
+              "name": "video_cost_usd",
+              "value": "={{ $json.data.usage?.cost ?? null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000013",
+      "name": "Format Final Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2420, 280]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fail-task-id",
+              "name": "task_id",
+              "value": "={{ $json.data.task_id }}",
+              "type": "string"
+            },
+            {
+              "id": "fail-status",
+              "name": "status",
+              "value": "={{ $json.data.status }}",
+              "type": "string"
+            },
+            {
+              "id": "fail-error",
+              "name": "error",
+              "value": "={{ $json.data.error || $json.data.error_message || 'Generation failed' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000014",
+      "name": "Record Pipeline Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2420, 500]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Creative Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Creative Brief": {
+      "main": [
+        [
+          {
+            "node": "Generate Keyframe Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Keyframe Image": {
+      "main": [
+        [
+          {
+            "node": "Wait for Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Image": {
+      "main": [
+        [
+          {
+            "node": "Get Image Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Image Status": {
+      "main": [
+        [
+          {
+            "node": "Image Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Completed?": {
+      "main": [
+        [
+          {
+            "node": "Generate Image-to-Video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Image Failed or Cancelled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Failed or Cancelled?": {
+      "main": [
+        [
+          {
+            "node": "Record Pipeline Failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image-to-Video": {
+      "main": [
+        [
+          {
+            "node": "Wait for Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Video": {
+      "main": [
+        [
+          {
+            "node": "Get Video Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Video Status": {
+      "main": [
+        [
+          {
+            "node": "Video Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Completed?": {
+      "main": [
+        [
+          {
+            "node": "Format Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Video Failed or Cancelled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Failed or Cancelled?": {
+      "main": [
+        [
+          {
+            "node": "Record Pipeline Failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "apipod-template-02"
+  },
+  "versionId": "02000000-0000-4000-8000-000000000002",
+  "tags": []
+}

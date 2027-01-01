@@ -1,0 +1,22 @@
+{
+	"node": "n8n-nodes-apipod.apiPod",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["AI", "Development"],
+	"subcategories": {
+		"AI": ["Miscellaneous"]
+	},
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://www.apipod.ai/agent"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://www.apipod.ai/agent"
+			}
+		]
+	},
+	"alias": ["APIPod", "Video", "Image", "Audio", "Seedance", "Kling", "Nano Banana", "AI"]
+}
