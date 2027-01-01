@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-apipod",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Official lightweight n8n community node for APIPod multimodal AI video, image, and audio generation with real-time cost estimation and zero-polling callbacks.",
   "keywords": [
     "n8n-community-node-package",
@@ -17,7 +17,7 @@
   "homepage": "https://www.apipod.ai/agent",
   "author": {
     "name": "APIPod",
-    "email": "support@apipod.ai",
+    "email": "api@apipod.ai",
     "url": "https://www.apipod.ai"
   },
   "repository": {
