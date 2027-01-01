@@ -23,8 +23,9 @@
       "parameters": {
         "operation": "estimateCost",
         "model": "={{ $json.model }}",
-        "dimensions": "={{ JSON.stringify($json.dimensions || {}) }}",
-        "estimateOptions": {}
+        "estimateOptions": {
+          "dimensions": "={{ JSON.stringify($json.dimensions || {}) }}"
+        }
       },
       "id": "c3d4e5f6-0003-4000-8000-000000000003",
       "name": "Estimate Item Cost",
@@ -182,7 +183,6 @@
         "operation": "generateVideo",
         "model": "={{ $('Prepare Multimodal Batch').item.json.model }}",
         "prompt": "={{ $('Prepare Multimodal Batch').item.json.prompt }}",
-        "callbackUrl": "",
         "videoOptions": {
           "aspectRatio": "={{ $('Prepare Multimodal Batch').item.json.aspect_ratio }}",
           "duration": "={{ $('Prepare Multimodal Batch').item.json.duration }}",

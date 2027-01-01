@@ -3,7 +3,7 @@
 Official lightweight [n8n](https://n8n.io/) community node for **[APIPod](https://www.apipod.ai/agent)** — unified API access to multimodal AI video, image, and audio generation models with live pre-flight cost estimation and zero-polling webhook callbacks.
 
 - **Zero runtime dependencies** — uses n8n's built-in authenticated HTTP helper (`httpRequestWithAuthentication`) for minimal footprint and clean supply-chain security.
-- **Native zero-polling callbacks** — pass your n8n Webhook URL via `Callback URL (Webhook)` (`callback_url`) so APIPod pushes finished or failed tasks straight back into n8n.
+- **Native zero-polling callbacks** — pass your n8n Webhook URL via `Additional Fields → Callback URL` (`callback_url`) so APIPod pushes finished or failed tasks straight back into n8n.
 - **Real-time cost guard** — call **Estimate Cost** before launching batch or high-resolution jobs to prevent unexpected spend.
 - **Future-proof model support** — every generation operation accepts an `Additional Parameters (JSON)` override so newly released models and model-specific parameters work on day one without upgrading the node.
 
@@ -56,7 +56,7 @@ All endpoints follow APIPod's standard JSON envelope (`{ "code": 200, "message":
 | --- | --- | --- |
 | **Estimate Cost** | `POST /v1/pricing/estimate` | Returns live USD cost estimate (`data.price`, `data.currency`, `data.breakdown`) for a `model_id` and `dimensions` map. |
 | **Generate Image** | `POST /v1/images/generations` | Submits an async image generation or editing job and returns `data.task_id`. Supports `aspect_ratio`, `resolution`, `quality`, `size`, `n`, `output_format`, `background`, `image_urls`, `mask_url`, `callback_url`, and extra JSON params. |
-| **Generate Video** | `POST /v1/videos/generations` | Submits an async video generation job and returns `data.task_id` and `data.status`. Exposes `Callback URL (Webhook)` (`callback_url`) at top level plus `duration`, `aspect_ratio`, `resolution`, `generate_audio`, `image_url`, `image_urls`, `video_urls`, `audio_urls`, `first_frame_image`, `last_frame_image`, `negative_prompt`, and extra JSON params. |
+| **Generate Video** | `POST /v1/videos/generations` | Submits an async video generation job and returns `data.task_id` and `data.status`. Supports `callback_url` webhook delivery plus `duration`, `aspect_ratio`, `resolution`, `generate_audio`, `image_url`, `image_urls`, `video_urls`, `audio_urls`, `first_frame_image`, `last_frame_image`, `negative_prompt`, and extra JSON params under `Additional Fields`. |
 | **Generate Audio** | `POST /v1/audio/generations` | Submits an async audio task (`t2a`, `v2a`, `dubbing`, `separation`) and returns `data.task_id` and `data.status`. Supports `prompt`, `video_url`, `audio_url`, `audio_urls`, `image_urls`, `target_language`, `output_format`, `callback_url`, and extra JSON params. |
 | **Get Task Status** | `GET /v1/{videos\|images\|audio}/status/{taskId}` | Queries task progress and results (`pending`, `processing`, `completed`, `failed`, `cancelled`) with final `result` URLs and `usage.cost` upon completion. |
 

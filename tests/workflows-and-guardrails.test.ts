@@ -30,15 +30,17 @@ interface WorkflowDocument {
 	meta: Record<string, unknown>;
 }
 
-function getAllowedParamsByOperation(properties: INodeProperties[]) {
+function getSchemaByOperation(properties: INodeProperties[]) {
 	const operationProp = properties.find((prop) => prop.name === 'operation');
 	const operations = (operationProp?.options ?? []).map((opt) =>
 		'value' in opt ? String(opt.value) : '',
 	);
 
 	const allowed = new Map<string, Map<string, Set<string> | null>>();
+	const required = new Map<string, Set<string>>();
 	for (const op of operations) {
 		const opMap = new Map<string, Set<string> | null>();
+		const reqSet = new Set<string>(['operation']);
 		opMap.set('operation', null);
 
 		for (const prop of properties) {
@@ -47,6 +49,9 @@ function getAllowedParamsByOperation(properties: INodeProperties[]) {
 			}
 			const showOps = prop.displayOptions?.show?.operation;
 			if (!showOps || showOps.includes(op)) {
+				if (prop.required === true) {
+					reqSet.add(prop.name);
+				}
 				if (prop.type === 'collection' && Array.isArray(prop.options)) {
 					const subKeys = new Set<string>();
 					for (const sub of prop.options) {
@@ -61,8 +66,9 @@ function getAllowedParamsByOperation(properties: INodeProperties[]) {
 			}
 		}
 		allowed.set(op, opMap);
+		required.set(op, reqSet);
 	}
-	return allowed;
+	return { allowed, required };
 }
 
 function listRepoTextFiles(dir: string): string[] {
@@ -87,7 +93,9 @@ function listRepoTextFiles(dir: string): string[] {
 
 describe('Workflow templates and repository guardrails', () => {
 	const node = new ApiPod();
-	const allowedParams = getAllowedParamsByOperation(node.description.properties);
+	const { allowed: allowedParams, required: requiredParams } = getSchemaByOperation(
+		node.description.properties,
+	);
 
 	it('ships 3 valid n8n workflows whose node parameters match ApiPod.node.ts 100%', () => {
 		const files = readdirSync(workflowsDir)
@@ -135,7 +143,15 @@ describe('Workflow templates and repository guardrails', () => {
 
 				const op = String(apiPodNode.parameters.operation ?? '');
 				const opSchema = allowedParams.get(op);
+				const opRequired = requiredParams.get(op);
 				expect(opSchema, `${file} (${apiPodNode.name}): unknown operation "${op}"`).toBeDefined();
+
+				for (const reqKey of opRequired ?? []) {
+					expect(
+						reqKey in apiPodNode.parameters,
+						`${file} (${apiPodNode.name}): missing required parameter "${reqKey}" for operation "${op}"`,
+					).toBe(true);
+				}
 
 				for (const [paramKey, paramValue] of Object.entries(apiPodNode.parameters)) {
 					expect(
@@ -195,6 +211,15 @@ describe('Workflow templates and repository guardrails', () => {
 
 		const ciYaml = readFileSync(resolve(rootDir, '.github/workflows/ci.yml'), 'utf8');
 		expect(ciYaml).toMatch(/^permissions:\s*\n\s+contents:\s*read/m);
+
+		for (const srcRel of [
+			'credentials/ApiPodApi.credentials.ts',
+			'nodes/ApiPod/ApiPod.node.ts',
+			'nodes/ApiPod/helpers.ts',
+		]) {
+			const src = readFileSync(resolve(rootDir, srcRel), 'utf8');
+			expect(src, `${srcRel} must not throw raw Error`).not.toMatch(/throw\s+new\s+Error\s*\(/);
+		}
 	});
 
 	it('enforces zero forbidden brand mentions and zero hardcoded USD price tags across the repo', () => {

@@ -63,8 +63,9 @@
       "parameters": {
         "operation": "estimateCost",
         "model": "={{ $json.model }}",
-        "dimensions": "={{ JSON.stringify({ duration: String($json.duration), resolution: $json.resolution, generate_audio: 'true' }) }}",
-        "estimateOptions": {}
+        "estimateOptions": {
+          "dimensions": "={{ JSON.stringify({ duration: String($json.duration), resolution: $json.resolution, generate_audio: 'true' }) }}"
+        }
       },
       "id": "a1b2c3d4-0001-4000-8000-000000000003",
       "name": "Estimate Video Cost",
@@ -83,9 +84,9 @@
         "operation": "generateVideo",
         "model": "={{ $('Set Video Request').item.json.model }}",
         "prompt": "={{ $('Set Video Request').item.json.prompt }}",
-        "callbackUrl": "={{ $('Set Video Request').item.json.callback_url }}",
         "videoOptions": {
           "aspectRatio": "={{ $('Set Video Request').item.json.aspect_ratio }}",
+          "callbackUrl": "={{ $('Set Video Request').item.json.callback_url }}",
           "duration": "={{ $('Set Video Request').item.json.duration }}",
           "generateAudio": true,
           "resolution": "={{ $('Set Video Request').item.json.resolution }}"
