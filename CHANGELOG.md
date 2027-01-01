@@ -5,6 +5,12 @@ All notable changes to `n8n-nodes-apipod` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2027-01-01
+
+### Changed
+
+- Switch npm release pipeline (`publish.yml`) to keyless GitHub Actions OIDC Trusted Publishing on Node.js 24 (`npm >= 11.5.1`) without static `NPM_TOKEN`.
+
 ## [0.1.0] - 2026-01-01
 
 ### Added

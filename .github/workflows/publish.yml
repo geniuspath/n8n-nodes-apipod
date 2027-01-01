@@ -25,9 +25,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          registry-url: 'https://registry.npmjs.org'
+          node-version: 24
           cache: pnpm
+
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+        run: |
+          npm --version
+          node -e 'const [maj,min]=require("child_process").execSync("npm -v").toString().trim().split(".").map(Number); if (maj<11 || (maj===11 && min<6)) process.exit(1);' || npm install -g npm@latest
+          npm --version
 
       - name: Verify tag matches package.json version
         run: |
@@ -50,7 +55,5 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Publish package to npm
+      - name: Publish package to npm via OIDC Trusted Publisher
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

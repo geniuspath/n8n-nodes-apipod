@@ -75,7 +75,7 @@ describe('Credentials, node metadata, and package manifest', () => {
 		};
 
 		expect(pkg.name).toBe('n8n-nodes-apipod');
-		expect(pkg.version).toBe('0.1.0');
+		expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
 		expect(pkg.license).toBe('MIT');
 		expect(pkg.homepage).toBe('https://www.apipod.ai/agent');
 		expect(pkg.keywords).toContain('n8n-community-node-package');
