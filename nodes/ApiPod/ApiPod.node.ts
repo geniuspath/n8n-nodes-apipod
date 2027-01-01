@@ -8,7 +8,7 @@ import type {
 	INodeTypeDescription,
 	JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 import {
 	getTaskStatusPath,
 	normalizeBaseUrl,
@@ -26,7 +26,10 @@ export class ApiPod implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'APIPod',
 		name: 'apiPod',
-		icon: 'file:apipod.svg',
+		icon: {
+			light: 'file:apipod.svg',
+			dark: 'file:apipod.dark.svg',
+		},
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
@@ -35,8 +38,9 @@ export class ApiPod implements INodeType {
 		defaults: {
 			name: 'APIPod',
 		},
-		inputs: ['main'],
-		outputs: ['main'],
+		usableAsTool: true,
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
 				name: 'apiPodApi',
@@ -103,19 +107,6 @@ export class ApiPod implements INodeType {
 
 			// Estimate Cost parameters
 			{
-				displayName: 'Dimensions (JSON)',
-				name: 'dimensions',
-				type: 'json',
-				default: '{}',
-				description:
-					'Billing dimensions as key-value pairs (for example: {"duration": "5", "resolution": "1080p", "generate_audio": "true"})',
-				displayOptions: {
-					show: {
-						operation: ['estimateCost'],
-					},
-				},
-			},
-			{
 				displayName: 'Additional Fields',
 				name: 'estimateOptions',
 				type: 'collection',
@@ -133,6 +124,14 @@ export class ApiPod implements INodeType {
 						type: 'json',
 						default: '{}',
 						description: 'Extra top-level JSON fields merged into the estimate request body',
+					},
+					{
+						displayName: 'Dimensions (JSON)',
+						name: 'dimensions',
+						type: 'json',
+						default: '{}',
+						description:
+							'Billing dimensions as key-value pairs (for example: {"duration": "5", "resolution": "1080p", "generate_audio": "true"})',
 					},
 					{
 						displayName: 'Has Video Material',
@@ -185,31 +184,16 @@ export class ApiPod implements INodeType {
 				displayName: 'Prompt',
 				name: 'prompt',
 				type: 'string',
+				required: true,
 				typeOptions: {
 					rows: 4,
 				},
 				default: '',
 				description:
-					'Text prompt describing what to generate (optional for models that do not require a prompt, such as audio dubbing or layer splitting)',
+					'Text prompt describing what to generate (can be left empty via expression for models that do not require a prompt, such as audio dubbing or layer splitting)',
 				displayOptions: {
 					show: {
 						operation: ['generateImage', 'generateVideo', 'generateAudio'],
-					},
-				},
-			},
-
-			// Native top-level Callback URL for Generate Video (zero-polling webhook)
-			{
-				displayName: 'Callback URL (Webhook)',
-				name: 'callbackUrl',
-				type: 'string',
-				default: '',
-				placeholder: 'e.g. https://your-n8n.example.com/webhook/apipod-video-done',
-				description:
-					'Webhook URL sent as callback_url to APIPod so finished or failed tasks push results directly without polling',
-				displayOptions: {
-					show: {
-						operation: ['generateVideo'],
 					},
 				},
 			},
@@ -363,6 +347,15 @@ export class ApiPod implements INodeType {
 						type: 'string',
 						default: '',
 						description: 'Comma-separated or newline-separated reference audio URLs',
+					},
+					{
+						displayName: 'Callback URL',
+						name: 'callbackUrl',
+						type: 'string',
+						default: '',
+						placeholder: 'e.g. https://your-n8n.example.com/webhook/apipod-video-done',
+						description:
+							'Webhook URL sent as callback_url to APIPod so finished or failed tasks push results directly without polling',
 					},
 					{
 						displayName: 'Duration (Seconds)',
@@ -582,11 +575,12 @@ export class ApiPod implements INodeType {
 					if (!modelId) {
 						throw new NodeOperationError(this.getNode(), 'Model is required', { itemIndex: i });
 					}
-					const rawDimensions = this.getNodeParameter('dimensions', i);
 					const options = this.getNodeParameter('estimateOptions', i, {}) as IDataObject;
 					const extraParams = parseJsonObject(
 						options.additionalParameters,
 						'Additional Parameters',
+						this.getNode(),
+						i,
 					);
 
 					body = {
@@ -594,7 +588,7 @@ export class ApiPod implements INodeType {
 						model_id: modelId,
 					};
 
-					const dimensions = normalizeDimensions(rawDimensions);
+					const dimensions = normalizeDimensions(options.dimensions, this.getNode(), i);
 					if (Object.keys(dimensions).length > 0) {
 						body.dimensions = dimensions;
 					}
@@ -622,6 +616,8 @@ export class ApiPod implements INodeType {
 					const extraParams = parseJsonObject(
 						options.additionalParameters,
 						'Additional Parameters',
+						this.getNode(),
+						i,
 					);
 
 					body = {
@@ -652,11 +648,12 @@ export class ApiPod implements INodeType {
 						throw new NodeOperationError(this.getNode(), 'Model is required', { itemIndex: i });
 					}
 					const prompt = toTrimmedString(this.getNodeParameter('prompt', i, ''));
-					const callbackUrl = toTrimmedString(this.getNodeParameter('callbackUrl', i, ''));
 					const options = this.getNodeParameter('videoOptions', i, {}) as IDataObject;
 					const extraParams = parseJsonObject(
 						options.additionalParameters,
 						'Additional Parameters',
+						this.getNode(),
+						i,
 					);
 
 					body = {
@@ -665,7 +662,7 @@ export class ApiPod implements INodeType {
 					};
 
 					setIfNonEmpty(body, 'prompt', prompt);
-					setIfNonEmpty(body, 'callback_url', callbackUrl);
+					setIfNonEmpty(body, 'callback_url', options.callbackUrl);
 					setIfNonEmpty(body, 'aspect_ratio', options.aspectRatio);
 					setIfNumber(body, 'duration', options.duration);
 					setIfNonEmpty(body, 'first_frame_image', options.firstFrameImage);
@@ -699,6 +696,8 @@ export class ApiPod implements INodeType {
 					const extraParams = parseJsonObject(
 						options.additionalParameters,
 						'Additional Parameters',
+						this.getNode(),
+						i,
 					);
 
 					body = {
@@ -727,7 +726,7 @@ export class ApiPod implements INodeType {
 					const taskType = toTrimmedString(this.getNodeParameter('taskType', i)) as TaskType;
 					const taskId = this.getNodeParameter('taskId', i);
 					method = 'GET';
-					endpoint = getTaskStatusPath(taskType, taskId);
+					endpoint = getTaskStatusPath(taskType, taskId, this.getNode(), i);
 				} else {
 					throw new NodeOperationError(this.getNode(), `Unsupported operation: ${operation}`, {
 						itemIndex: i,
@@ -764,19 +763,19 @@ export class ApiPod implements INodeType {
 					});
 					continue;
 				}
-				if (error instanceof NodeOperationError || error instanceof NodeApiError) {
-					throw error;
-				}
 				if (
-					error &&
-					typeof error === 'object' &&
-					('statusCode' in error || 'httpCode' in error || 'response' in error)
+					error instanceof NodeApiError ||
+					(error &&
+						typeof error === 'object' &&
+						('statusCode' in error || 'httpCode' in error || 'response' in error))
 				) {
-					throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
+					throw new NodeApiError(this.getNode(), error as unknown as JsonObject, {
+						itemIndex: i,
+					});
 				}
 				throw new NodeOperationError(
 					this.getNode(),
-					error instanceof Error ? error.message : String(error),
+					error instanceof Error ? error : String(error),
 					{ itemIndex: i },
 				);
 			}

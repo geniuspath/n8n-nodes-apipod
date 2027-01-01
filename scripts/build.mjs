@@ -21,7 +21,10 @@ execFileSync(tscBin, ['-p', 'tsconfig.json'], {
 });
 
 const staticAssets = [
+  ['credentials/apipod.svg', 'dist/credentials/apipod.svg'],
+  ['credentials/apipod.dark.svg', 'dist/credentials/apipod.dark.svg'],
   ['nodes/ApiPod/apipod.svg', 'dist/nodes/ApiPod/apipod.svg'],
+  ['nodes/ApiPod/apipod.dark.svg', 'dist/nodes/ApiPod/apipod.dark.svg'],
   ['nodes/ApiPod/ApiPod.node.json', 'dist/nodes/ApiPod/ApiPod.node.json'],
 ];
 

@@ -5,6 +5,19 @@ All notable changes to `n8n-nodes-apipod` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2027-01-01
+
+### Fixed
+
+- Resolve all `@n8n/scan-community-package` errors and warnings for n8n Verified Community Node compliance:
+  - Add light and dark SVG icons (`apipod.svg` and `apipod.dark.svg`) to both `ApiPodApi` credentials and `ApiPod` node, and bundle all icon assets into `dist/`.
+  - Enable `usableAsTool: true` on the `ApiPod` node description.
+  - Add `"Root Nodes"` to `subcategories.AI` in `nodes/ApiPod/ApiPod.node.json` so the node appears in standard n8n node search.
+  - Replace string literals `'main'` with `NodeConnectionTypes.Main` in `inputs` and `outputs`.
+  - Enforce `NodeApiError` and `NodeOperationError` across all `ApiPod` node and helper error paths (no raw `Error` throws or bare re-throws).
+  - Update `peerDependencies.n8n-workflow` to `"*"`.
+  - Mark `prompt` as `required: true` and move optional `dimensions` (`Estimate Cost`) and `callbackUrl` (`Generate Video`) into their respective `Additional Fields` collections, updating all bundled workflow templates accordingly.
+
 ## [0.1.2] - 2027-01-01
 
 ### Changed

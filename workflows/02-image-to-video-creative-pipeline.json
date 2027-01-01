@@ -185,7 +185,6 @@
         "operation": "generateVideo",
         "model": "={{ $('Set Creative Brief').item.json.video_model }}",
         "prompt": "={{ $('Set Creative Brief').item.json.video_prompt }}",
-        "callbackUrl": "",
         "videoOptions": {
           "duration": "={{ $('Set Creative Brief').item.json.duration }}",
           "generateAudio": true,

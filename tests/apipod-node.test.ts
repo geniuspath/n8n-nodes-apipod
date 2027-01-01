@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IDataObject, IExecuteFunctions, IHttpRequestOptions, INode } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { ApiPod } from '../nodes/ApiPod/ApiPod.node';
+import { getTaskStatusPath, normalizeDimensions, parseJsonObject } from '../nodes/ApiPod/helpers';
 
 interface MockContextConfig {
 	items?: Array<{ json: IDataObject }>;
@@ -73,8 +74,8 @@ describe('ApiPod node execute()', () => {
 				{
 					operation: 'estimateCost',
 					model: 'seedance-2.6-t2v',
-					dimensions: JSON.stringify({ duration: 5, resolution: '1080p', generate_audio: true }),
 					estimateOptions: {
+						dimensions: JSON.stringify({ duration: 5, resolution: '1080p', generate_audio: true }),
 						hasVideoMaterial: true,
 						referenceVideoSeconds: 4,
 						sourceAudioSeconds: 0,
@@ -187,7 +188,7 @@ describe('ApiPod node execute()', () => {
 		expect((secondReq.body as IDataObject).prompt).toBeUndefined();
 	});
 
-	it('sends POST /v1/videos/generations with top-level callbackUrl mapped to callback_url', async () => {
+	it('sends POST /v1/videos/generations with videoOptions.callbackUrl mapped to callback_url', async () => {
 		const httpMock = vi.fn(async () => ({
 			code: 200,
 			message: 'success',
@@ -200,9 +201,9 @@ describe('ApiPod node execute()', () => {
 					operation: 'generateVideo',
 					model: 'seedance-2.6-i2v',
 					prompt: 'Smooth cinematic orbit',
-					callbackUrl: 'https://n8n.example.com/webhook/apipod-video',
 					videoOptions: {
 						aspectRatio: '16:9',
+						callbackUrl: 'https://n8n.example.com/webhook/apipod-video',
 						duration: 5,
 						resolution: '1080p',
 						generateAudio: true,
@@ -360,7 +361,27 @@ describe('ApiPod node execute()', () => {
 			paramsByItem: [{ operation: 'getTaskStatus', taskType: 'video', taskId: 't-1' }],
 			httpMock: vi.fn().mockRejectedValue(apiError),
 		});
-		await expect(node.execute.call(apiCtx)).rejects.toBeInstanceOf(NodeApiError);
+		await expect(node.execute.call(apiCtx)).rejects.toMatchObject({
+			constructor: NodeApiError,
+			context: { itemIndex: 0 },
+		});
+
+		const preWrappedApiError = new NodeApiError(
+			{
+				id: 'n1',
+				name: 'APIPod',
+				type: 'n8n-nodes-apipod.apiPod',
+				typeVersion: 1,
+				position: [0, 0],
+				parameters: {},
+			},
+			{ message: 'Rate limited', statusCode: 429 },
+		);
+		const { ctx: preWrappedApiCtx } = createMockExecuteFunctions({
+			paramsByItem: [{ operation: 'getTaskStatus', taskType: 'video', taskId: 't-2' }],
+			httpMock: vi.fn().mockRejectedValue(preWrappedApiError),
+		});
+		await expect(node.execute.call(preWrappedApiCtx)).rejects.toBeInstanceOf(NodeApiError);
 
 		const { ctx: jsonCtx } = createMockExecuteFunctions({
 			paramsByItem: [
@@ -368,19 +389,43 @@ describe('ApiPod node execute()', () => {
 					operation: 'generateVideo',
 					model: 'seedance-2.6-t2v',
 					prompt: 'test',
-					callbackUrl: '',
 					videoOptions: {
 						additionalParameters: '{invalid-json',
 					},
 				},
 			],
 		});
-		await expect(node.execute.call(jsonCtx)).rejects.toBeInstanceOf(NodeOperationError);
+		await expect(node.execute.call(jsonCtx)).rejects.toMatchObject({
+			constructor: NodeOperationError,
+			context: { itemIndex: 0 },
+		});
 
 		const { ctx: emptyTaskCtx } = createMockExecuteFunctions({
 			paramsByItem: [{ operation: 'getTaskStatus', taskType: 'image', taskId: '   ' }],
 		});
 		await expect(node.execute.call(emptyTaskCtx)).rejects.toBeInstanceOf(NodeOperationError);
+
+		const { ctx: unsupportedOpCtx } = createMockExecuteFunctions({
+			paramsByItem: [{ operation: 'unknownOp' }],
+		});
+		await expect(node.execute.call(unsupportedOpCtx)).rejects.toBeInstanceOf(NodeOperationError);
+
+		const mockNode: INode = {
+			id: 'helper-node',
+			name: 'APIPod',
+			type: 'n8n-nodes-apipod.apiPod',
+			typeVersion: 1,
+			position: [0, 0],
+			parameters: {},
+		};
+		expect(() => parseJsonObject('[1,2]', 'Dimensions', mockNode, 3)).toThrow(NodeOperationError);
+		expect(() => parseJsonObject(123, 'Dimensions', mockNode, 3)).toThrow(NodeOperationError);
+		expect(() => parseJsonObject('{bad', 'Dimensions', mockNode, 3)).toThrow(NodeOperationError);
+		expect(() => normalizeDimensions('"not-an-object"', mockNode, 3)).toThrow(NodeOperationError);
+		expect(() => getTaskStatusPath('video', '  ', mockNode, 1)).toThrow(NodeOperationError);
+		expect(() =>
+			getTaskStatusPath('unknown' as unknown as 'video', 'abc', mockNode, 1),
+		).toThrow(NodeOperationError);
 	});
 
 	it('handles null, undefined, and numeric expression inputs safely without TypeError', async () => {
@@ -405,9 +450,9 @@ describe('ApiPod node execute()', () => {
 					operation: 'generateVideo',
 					model: 'seedance-2.6-t2v',
 					prompt: null,
-					callbackUrl: undefined,
 					videoOptions: {
 						aspectRatio: null,
+						callbackUrl: undefined,
 						resolution: 1080,
 						imageUrl: undefined,
 					},

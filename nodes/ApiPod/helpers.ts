@@ -1,4 +1,5 @@
-import type { IDataObject } from 'n8n-workflow';
+import type { IDataObject, INode } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 
 export type TaskType = 'audio' | 'image' | 'video';
 
@@ -33,18 +34,24 @@ export function parseCsvUrls(raw: unknown): string[] {
 		.filter((entry) => entry.length > 0);
 }
 
-export function parseJsonObject(raw: unknown, fieldName: string): IDataObject {
+export function parseJsonObject(
+	raw: unknown,
+	fieldName: string,
+	node: INode,
+	itemIndex?: number,
+): IDataObject {
+	const options = itemIndex !== undefined ? { itemIndex } : undefined;
 	if (raw === undefined || raw === null || raw === '') {
 		return {};
 	}
 	if (typeof raw === 'object') {
 		if (Array.isArray(raw)) {
-			throw new Error(`${fieldName} must be a JSON object, not an array`);
+			throw new NodeOperationError(node, `${fieldName} must be a JSON object, not an array`, options);
 		}
 		return raw as IDataObject;
 	}
 	if (typeof raw !== 'string') {
-		throw new Error(`${fieldName} must be a valid JSON object`);
+		throw new NodeOperationError(node, `${fieldName} must be a valid JSON object`, options);
 	}
 	const trimmed = raw.trim();
 	if (!trimmed) {
@@ -54,18 +61,24 @@ export function parseJsonObject(raw: unknown, fieldName: string): IDataObject {
 	try {
 		parsed = JSON.parse(trimmed);
 	} catch (error) {
-		throw new Error(
+		throw new NodeOperationError(
+			node,
 			`${fieldName} must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+			options,
 		);
 	}
 	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-		throw new Error(`${fieldName} must be a JSON object`);
+		throw new NodeOperationError(node, `${fieldName} must be a JSON object`, options);
 	}
 	return parsed as IDataObject;
 }
 
-export function normalizeDimensions(raw: unknown): Record<string, string> {
-	const obj = parseJsonObject(raw, 'Dimensions');
+export function normalizeDimensions(
+	raw: unknown,
+	node: INode,
+	itemIndex?: number,
+): Record<string, string> {
+	const obj = parseJsonObject(raw, 'Dimensions', node, itemIndex);
 	const normalized: Record<string, string> = {};
 	for (const [key, value] of Object.entries(obj)) {
 		const trimmedKey = key.trim();
@@ -104,10 +117,16 @@ export function setIfBoolean(target: IDataObject, key: string, value: unknown): 
 	}
 }
 
-export function getTaskStatusPath(taskType: TaskType, taskId: unknown): string {
+export function getTaskStatusPath(
+	taskType: TaskType,
+	taskId: unknown,
+	node: INode,
+	itemIndex?: number,
+): string {
+	const options = itemIndex !== undefined ? { itemIndex } : undefined;
 	const trimmedId = toTrimmedString(taskId);
 	if (!trimmedId) {
-		throw new Error('Task ID is required');
+		throw new NodeOperationError(node, 'Task ID is required', options);
 	}
 	const encodedId = encodeURIComponent(trimmedId);
 	switch (taskType) {
@@ -118,6 +137,6 @@ export function getTaskStatusPath(taskType: TaskType, taskId: unknown): string {
 		case 'video':
 			return `/v1/videos/status/${encodedId}`;
 		default:
-			throw new Error(`Unsupported task type: ${String(taskType)}`);
+			throw new NodeOperationError(node, `Unsupported task type: ${String(taskType)}`, options);
 	}
 }

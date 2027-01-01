@@ -2,6 +2,7 @@ import type {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
 
@@ -9,6 +10,11 @@ export class ApiPodApi implements ICredentialType {
 	name = 'apiPodApi';
 
 	displayName = 'APIPod API';
+
+	icon: Icon = {
+		light: 'file:apipod.svg',
+		dark: 'file:apipod.dark.svg',
+	};
 
 	documentationUrl = 'https://www.apipod.ai/agent';
 
